@@ -353,6 +353,7 @@ export async function composeAnswerWithLlm(
   learningContext?: string,
   history?: { role: 'user' | 'agent'; text: string }[],
   documentContext?: string,
+  firstName?: string | null,
 ): Promise<string> {
   if (!config.apiKey) throw new Error(`${config.keyName} is not set.`);
 
@@ -387,6 +388,9 @@ export async function composeAnswerWithLlm(
     {
       system: [
         ANSWER_PROMPT,
+        firstName
+          ? `The student's first name is ${firstName}. You may greet the student by name at the start of an answer or use the name occasionally, when it sounds natural. Do not use the name in every sentence.`
+          : '',
         STUDY_PROMPT,
         documents ? DOCUMENT_PROMPT : '',
         studyInstructions(detectStudyTask(question)),

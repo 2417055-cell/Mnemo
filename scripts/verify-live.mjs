@@ -37,7 +37,7 @@ async function main() {
   const email = `verify-${Date.now()}@example.com`;
   const registered = await call('/auth/register', {
     method: 'POST',
-    body: JSON.stringify({ email, password: 'verify-password-123' }),
+    body: JSON.stringify({ email, password: 'verify-password-123', firstName: 'Verifier' }),
   });
   token = registered.body.token;
   record('Sign-in for an isolated workspace', registered.status === 201, `${email} status ${registered.status}`);
@@ -185,7 +185,7 @@ async function persistenceCheck(email) {
 async function failureCheck(label, expect) {
   const registered = await call('/auth/register', {
     method: 'POST',
-    body: JSON.stringify({ email: `failure-${Date.now()}@example.com`, password: 'verify-password-123' }),
+    body: JSON.stringify({ email: `failure-${Date.now()}@example.com`, password: 'verify-password-123', firstName: 'Verifier' }),
   });
   token = registered.body.token;
   const answer = await chat('Explain machine learning with an example.');

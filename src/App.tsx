@@ -31,8 +31,16 @@ export default function App() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [authFirstName, setAuthFirstName] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [account, setAccount] = useState<PublicAccount | null>(null);
+  // Ask for a first name when an older account has none. The "Later" choice
+  // lasts for this page session, so the prompt is not repeated on every load.
+  const [namePromptOpen, setNamePromptOpen] = useState(false);
+  const [nameDismissed, setNameDismissed] = useState(false);
+  const [nameValue, setNameValue] = useState('');
+  const [nameSaving, setNameSaving] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   const [onboarding, setOnboarding] = useState(() => {
     try {
@@ -56,6 +64,10 @@ export default function App() {
       setFatal(null);
       const me = await api.me();
       setAccount(me.account);
+      if (me.account && !me.account.firstName) {
+        setNameValue((current) => current || me.account?.firstName || '');
+        setNamePromptOpen(true);
+      }
     } catch (error) {
       setFatal((error as Error).message);
     }
@@ -94,7 +106,7 @@ export default function App() {
     try {
       const result =
         authMode === 'register'
-          ? await api.register(authEmail.trim(), authPassword)
+          ? await api.register(authEmail.trim(), authPassword, authFirstName)
           : await api.login(authEmail.trim(), authPassword);
       setSessionToken(result.token);
       setAccount(result.account);
@@ -102,11 +114,34 @@ export default function App() {
       setAuthOpen(false);
       setAuthPassword('');
       setSection('dashboard');
-      notify(`Signed in as ${result.account.email}. This is your private workspace.`);
+      setNameDismissed(false);
+      if (!result.account.firstName) {
+        setNameValue('');
+        setNamePromptOpen(true);
+        notify('Signed in. Please tell Mnemo your first name so it can greet you.');
+      } else {
+        notify(`Welcome back, ${result.account.firstName}! This is your private workspace.`);
+      }
     } catch (error) {
       setAuthError((error as Error).message);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const saveFirstName = async () => {
+    setNameSaving(true);
+    setNameError(null);
+    try {
+      const result = await api.setFirstName(nameValue);
+      setAccount(result.account);
+      setNamePromptOpen(false);
+      setNameValue('');
+      notify(`Thanks, ${result.account.firstName}! Mnemo will greet you by name.`);
+    } catch (error) {
+      setNameError((error as Error).message);
+    } finally {
+      setNameSaving(false);
     }
   };
 
@@ -118,6 +153,8 @@ export default function App() {
     }
     setSessionToken(null);
     setAccount(null);
+    setNamePromptOpen(false);
+    setNameDismissed(false);
     await refresh();
     setSection('dashboard');
     notify('Signed out. You are back in the shared demo workspace.');
@@ -169,7 +206,8 @@ export default function App() {
     signOut,
     resetWorkspace: resetDemo,
   };
-  const initial = (account?.email ?? 'Demo')[0]?.toUpperCase() ?? 'M';
+  const displayName = account ? account.firstName || account.email.split('@')[0] : 'Demo student';
+  const initial = (account?.firstName ?? account?.email ?? 'Demo')[0]?.toUpperCase() ?? 'M';
 
   return (
     <div className="app">
@@ -211,7 +249,7 @@ export default function App() {
           <div className="profile">
             <span className="avatar">{initial}</span>
             <div className="profile-text">
-              <strong>{account ? account.email.split('@')[0] : 'Demo student'}</strong>
+              <strong>{displayName}</strong>
               <span className="dim small">{account ? account.email : 'Shared workspace'}</span>
             </div>
           </div>
@@ -316,6 +354,20 @@ export default function App() {
                 void submitAuth();
               }}
             >
+              {authMode === 'register' ? (
+                <label className="field">
+                  <span>First name</span>
+                  <input
+                    className="input"
+                    type="text"
+                    autoComplete="given-name"
+                    value={authFirstName}
+                    onChange={(e) => setAuthFirstName(e.target.value)}
+                    maxLength={40}
+                    required
+                  />
+                </label>
+              ) : null}
               <label className="field">
                 <span>Email</span>
                 <input
@@ -350,6 +402,55 @@ export default function App() {
                   onClick={() => { setAuthMode(authMode === 'register' ? 'login' : 'register'); setAuthError(null); }}
                 >
                   {authMode === 'register' ? 'I already have an account' : 'Create an account instead'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {namePromptOpen && account && !account.firstName && !nameDismissed ? (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Your first name">
+          <div className="modal narrow">
+            <h2>What should Mnemo call you?</h2>
+            <p className="small muted">
+              Add your first name so greetings feel personal. It is saved only in your private account.
+            </p>
+            <form
+              className="stack"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void saveFirstName();
+              }}
+            >
+              <label className="field">
+                <span>First name</span>
+                <input
+                  className="input"
+                  type="text"
+                  autoComplete="given-name"
+                  value={nameValue}
+                  onChange={(e) => setNameValue(e.target.value)}
+                  maxLength={40}
+                  required
+                  autoFocus
+                />
+              </label>
+              {nameError ? <div className="banner warn small">{nameError}</div> : null}
+              <div className="inline">
+                <button className="btn primary" type="submit" disabled={nameSaving}>
+                  {nameSaving ? 'Saving…' : 'Save name'}
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() => {
+                    setNamePromptOpen(false);
+                    setNameDismissed(true);
+                    setNameError(null);
+                  }}
+                >
+                  Later
                 </button>
               </div>
             </form>

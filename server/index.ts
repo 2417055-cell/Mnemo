@@ -71,6 +71,13 @@ interface WorkspaceContext {
   principal: { kind: 'account' | 'demo'; email: string | null };
   /** Disk namespace for this workspace's private documents. */
   workspaceKey: string;
+  /** Saved first name for a signed-in account, if any. */
+  firstName: string | null;
+}
+
+/** The account fields that are safe to send to the browser. */
+function publicAccount(account: { email: string; firstName?: string; createdAt: string }) {
+  return { email: account.email, firstName: account.firstName ?? null, createdAt: account.createdAt };
 }
 
 function bearer(req: Request): string | null {
@@ -87,9 +94,10 @@ function contextFor(req: Request): WorkspaceContext {
       engine: accounts.engineFor(account),
       principal: { kind: 'account', email: account.email },
       workspaceKey: account.workspaceId,
+      firstName: account.firstName ?? null,
     };
   }
-  return { engine: demoEngine, principal: { kind: 'demo', email: null }, workspaceKey: 'demo' };
+  return { engine: demoEngine, principal: { kind: 'demo', email: null }, workspaceKey: 'demo', firstName: null };
 }
 
 function snapshot(engine: MnemoEngine, principal: WorkspaceContext['principal']) {
@@ -106,7 +114,7 @@ function snapshot(engine: MnemoEngine, principal: WorkspaceContext['principal'])
 }
 
 function chatHandler(req: Request, res: Response, next: NextFunction): void {
-  const { engine, principal, workspaceKey } = contextFor(req);
+  const { engine, principal, workspaceKey, firstName } = contextFor(req);
   const issues = validateMessage(req.body?.message);
   if (issues) {
     res.status(400).json({ error: issues });
@@ -133,7 +141,7 @@ function chatHandler(req: Request, res: Response, next: NextFunction): void {
     extractorLabel: withLlm ? 'llm' : 'deterministic',
     composer: withLlm
       ? (question, memories, learningContext, history, documentContext) =>
-          composeAnswerWithLlm(question, memories, config, fetch, learningContext, history, documentContext)
+          composeAnswerWithLlm(question, memories, config, fetch, learningContext, history, documentContext, firstName)
       : undefined,
     documents: {
       search: (question) =>
@@ -174,10 +182,10 @@ app.post('/api/auth/register', (req, res) => {
     res.status(429).json({ error: 'Too many registration attempts. Try again later.' });
     return;
   }
-  const { account, token } = accounts.register(req.body?.email, req.body?.password);
+  const { account, token } = accounts.register(req.body?.email, req.body?.password, req.body?.firstName);
   res.status(201).json({
     token,
-    account: { email: account.email, createdAt: account.createdAt },
+    account: publicAccount(account),
     state: snapshot(accounts.engineFor(account), { kind: 'account', email: account.email }),
   });
 });
@@ -196,7 +204,7 @@ app.post('/api/auth/login', (req, res) => {
   const { account, token } = accounts.login(req.body?.email, req.body?.password);
   res.json({
     token,
-    account: { email: account.email, createdAt: account.createdAt },
+    account: publicAccount(account),
     state: snapshot(accounts.engineFor(account), { kind: 'account', email: account.email }),
   });
 });
@@ -214,9 +222,20 @@ app.get('/api/auth/me', (req, res) => {
     return;
   }
   res.json({
-    account: { email: account.email, createdAt: account.createdAt },
+    account: publicAccount(account),
     principal: { kind: 'account', email: account.email },
   });
+});
+
+app.patch('/api/auth/profile', (req, res) => {
+  const token = bearer(req);
+  const account = token ? accounts.authenticate(token) : null;
+  if (!account) {
+    res.status(401).json({ error: 'Sign in to update your profile.' });
+    return;
+  }
+  const updated = accounts.setFirstName(account, req.body?.firstName);
+  res.json({ account: publicAccount(updated), principal: { kind: 'account', email: updated.email } });
 });
 
 // ------------------------------------------------------------------ memories

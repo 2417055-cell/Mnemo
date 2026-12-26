@@ -63,6 +63,8 @@ export interface Snapshot {
 
 export interface PublicAccount {
   email: string;
+  /** Missing on older accounts until the user adds it. */
+  firstName: string | null;
   createdAt: string;
 }
 
@@ -152,10 +154,15 @@ export interface PortabilityDemo {
 export const api = {
   getState: () => request<Snapshot>('/state'),
 
-  register: (email: string, password: string) =>
+  register: (email: string, password: string, firstName: string) =>
     request<{ token: string; account: PublicAccount; state: Snapshot }>('/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, firstName }),
+    }),
+  setFirstName: (firstName: string) =>
+    request<{ account: PublicAccount; principal: Principal }>('/auth/profile', {
+      method: 'PATCH',
+      body: JSON.stringify({ firstName }),
     }),
   login: (email: string, password: string) =>
     request<{ token: string; account: PublicAccount; state: Snapshot }>('/auth/login', {

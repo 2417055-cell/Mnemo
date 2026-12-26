@@ -26,6 +26,8 @@ import { id, nowIso } from '../shared/utils';
 export interface Account {
   id: string;
   email: string;
+  /** Optional for accounts created before first names were collected. */
+  firstName?: string;
   passwordSalt: string;
   passwordHash: string;
   createdAt: string;
@@ -68,6 +70,19 @@ export function normalizeEmail(email: unknown): string {
   const value = email.trim().toLowerCase();
   if (!EMAIL.test(value)) throw new AccountError('Enter a valid email address.');
   if (value.length > 254) throw new AccountError('Email is too long.');
+  return value;
+}
+
+const NAME = /^[\p{L}\p{M}][\p{L}\p{M}' .-]{0,39}$/u;
+
+export function validateFirstName(firstName: unknown): string {
+  if (typeof firstName !== 'string' || firstName.trim().length === 0) {
+    throw new AccountError('First name is required.');
+  }
+  const value = firstName.trim().replace(/\s+/g, ' ');
+  if (!NAME.test(value)) {
+    throw new AccountError('Enter a first name of 1 to 40 letters. Use letters, spaces, hyphens or apostrophes only.');
+  }
   return value;
 }
 
@@ -124,14 +139,16 @@ export class AccountService {
     return this.data.accounts.find((a) => a.email === email);
   }
 
-  register(rawEmail: unknown, rawPassword: unknown): { account: Account; token: string } {
+  register(rawEmail: unknown, rawPassword: unknown, rawFirstName: unknown): { account: Account; token: string } {
     const email = normalizeEmail(rawEmail);
     const password = validatePassword(rawPassword);
+    const firstName = validateFirstName(rawFirstName);
     if (this.find(email)) throw new AccountError('An account with this email already exists.', 409);
     const salt = randomBytes(16).toString('hex');
     const account: Account = {
       id: id('usr'),
       email,
+      firstName,
       passwordSalt: salt,
       passwordHash: hashPassword(password, salt),
       createdAt: nowIso(),
@@ -156,6 +173,14 @@ export class AccountService {
     const token = this.createSession(account);
     this.save();
     return { account, token };
+  }
+
+  /** Save a first name later, for accounts that signed up before it was asked. */
+  setFirstName(account: Account, rawFirstName: unknown): Account {
+    const firstName = validateFirstName(rawFirstName);
+    account.firstName = firstName;
+    this.save();
+    return account;
   }
 
   private createSession(account: Account): string {

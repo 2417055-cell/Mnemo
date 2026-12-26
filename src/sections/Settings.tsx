@@ -42,6 +42,7 @@ export default function Settings({ snap, setSnap, notify, go, account, signOut, 
         <Panel title="Account" sub="Your workspace and session">
           {account ? (
             <div className="stack">
+              <div className="settings-row"><span className="dim">First name</span><span>{account.firstName ?? 'Not set'}</span></div>
               <div className="settings-row"><span className="dim">Email</span><span>{account.email}</span></div>
               <div className="settings-row"><span className="dim">Workspace</span><span>Private</span></div>
               <div className="settings-row"><span className="dim">Account created</span><span>{new Date(account.createdAt).toLocaleDateString()}</span></div>

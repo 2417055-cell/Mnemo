@@ -10,13 +10,16 @@ import { MessageText } from '../markdown';
 
 const LAST_KEY = 'mnemo.chat.last';
 
-const AGENT_CHOICES = [
-  { id: 'owner', label: 'You (owner)' },
-  { id: 'agent.assistant', label: 'Personal Assistant' },
-  { id: 'agent.study', label: 'Study Agent' },
-  { id: 'agent.career', label: 'Career Agent' },
-  { id: 'agent.research', label: 'Research Agent' },
-];
+/** Labels for older conversations. Chat always runs as the workspace owner. */
+const AGENT_LABELS: Record<string, string> = {
+  owner: 'Mnemo',
+  'agent.assistant': 'Mnemo',
+  'agent.study': 'Mnemo',
+  'agent.career': 'Mnemo',
+  'agent.research': 'Mnemo',
+};
+
+const OWNER_AGENT_ID = 'owner';
 
 const MEMORY_EXAMPLES = [
   'Remember that I am preparing for GATE 2028.',
@@ -49,7 +52,7 @@ function friendlyError(message: string): string {
   return message;
 }
 
-export default function Chat({ snap, setSnap, notify, go, openAuth }: Props) {
+export default function Chat({ snap, setSnap, notify, go, openAuth, account }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(() => {
     try {
@@ -59,7 +62,6 @@ export default function Chat({ snap, setSnap, notify, go, openAuth }: Props) {
     }
   });
   const [conversations, setConversations] = useState<{ id: string; title: string; messages: number; updatedAt: string }[]>([]);
-  const [agentId, setAgentId] = useState('owner');
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +92,6 @@ export default function Chat({ snap, setSnap, notify, go, openAuth }: Props) {
       const result = await api.getConversation(id);
       setMessages(result.conversation.messages);
       setConversationId(id);
-      setAgentId(result.conversation.agentId);
       setShowHistory(false);
       try {
         localStorage.setItem(LAST_KEY, id);
@@ -153,14 +154,14 @@ export default function Chat({ snap, setSnap, notify, go, openAuth }: Props) {
       role: 'user',
       text: message,
       at: new Date().toISOString(),
-      agentId,
+      agentId: OWNER_AGENT_ID,
     };
     setMessages((prev) => [...prev, optimistic]);
     setDraft('');
     try {
       const result = await api.chat({
         message,
-        agentId,
+        agentId: OWNER_AGENT_ID,
         conversationId: conversationId ?? undefined,
         useLlm,
         documentIds: selectedDocIds.length > 0 ? selectedDocIds : undefined,
@@ -381,15 +382,7 @@ export default function Chat({ snap, setSnap, notify, go, openAuth }: Props) {
           ) : null}
 
           <div className="chat-controls">
-            <label className="field" style={{ flex: '0 0 220px' }}>
-              <span>Acting as</span>
-              <select className="input" value={agentId} onChange={(e) => setAgentId(e.target.value)}>
-                {AGENT_CHOICES.map((choice) => (
-                  <option key={choice.id} value={choice.id}>{choice.label}</option>
-                ))}
-              </select>
-            </label>
-            <label className="inline small muted" style={{ marginTop: 18 }}>
+            <label className="inline small muted">
               <input type="checkbox" checked={useLlm} onChange={(e) => setUseLlm(e.target.checked)} />
               Use the model when a server key exists
             </label>
@@ -408,8 +401,11 @@ export default function Chat({ snap, setSnap, notify, go, openAuth }: Props) {
             {messages.length === 0 ? (
               <div className="chat-welcome">
                 <Empty>
-                  Ask a question about your uploaded notes, or tell the agent something worth remembering. Each
-                  document answer shows its page or slide, and its source is listed under the reply.
+                  {account?.firstName
+                    ? `Hey ${account.firstName}! What would you like to study today?`
+                    : 'What would you like to study today?'}{' '}
+                  Ask about your uploaded notes, or tell Mnemo something worth remembering. Each document answer shows
+                  its page or slide, and its source is listed under the reply.
                 </Empty>
               </div>
             ) : null}
@@ -417,7 +413,7 @@ export default function Chat({ snap, setSnap, notify, go, openAuth }: Props) {
             {messages.map((message) => (
               <article key={message.id} className={`bubble ${message.role}`}>
                 <div className="bubble-head">
-                  <strong>{message.role === 'user' ? 'You' : AGENT_CHOICES.find((a) => a.id === message.agentId)?.label ?? message.agentId}</strong>
+                  <strong>{message.role === 'user' ? 'You' : AGENT_LABELS[message.agentId] ?? 'Mnemo'}</strong>
                   <span className="dim small">{timeAgo(message.at)}</span>
                   {message.mode ? <Badge tone={message.mode === 'llm' ? 'good' : 'warn'}>{message.mode}</Badge> : null}
                 </div>

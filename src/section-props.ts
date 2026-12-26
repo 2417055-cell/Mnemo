@@ -29,7 +29,7 @@ export interface SectionProps {
   openAuth?: () => void;
   signOut?: () => void;
   resetWorkspace?: () => void;
-  account: { email: string; createdAt: string } | null;
+  account: { email: string; firstName: string | null; createdAt: string } | null;
 }
 
 export const NAV_ITEMS: { id: SectionId; label: string; icon: string }[] = [

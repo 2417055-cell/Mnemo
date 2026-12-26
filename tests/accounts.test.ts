@@ -15,7 +15,7 @@ describe('accounts, sessions and user isolation', () => {
   it('registers an account with a hashed password and a hashed session token', () => {
     const { service, dir, accountsFile } = setup();
     try {
-      const { account, token } = service.register('Aarav@Example.com', 'correct horse battery');
+      const { account, token } = service.register('Aarav@Example.com', 'correct horse battery', 'Aarav');
       expect(account.email).toBe('aarav@example.com');
       expect(account.passwordHash).toMatch(/^[a-f0-9]{128}$/);
       expect(account.passwordHash).not.toContain('correct horse battery');
@@ -33,10 +33,10 @@ describe('accounts, sessions and user isolation', () => {
   it('rejects weak passwords, bad emails and duplicate accounts', () => {
     const { service, dir } = setup();
     try {
-      expect(() => service.register('not-an-email', 'longenoughpassword')).toThrow(AccountError);
-      expect(() => service.register('a@b.co', 'short')).toThrow(/at least 8/);
-      service.register('a@b.co', 'longenoughpassword');
-      expect(() => service.register('a@b.co', 'anotherlongpassword')).toThrow(/already exists/);
+      expect(() => service.register('not-an-email', 'longenoughpassword', 'Aarav')).toThrow(AccountError);
+      expect(() => service.register('a@b.co', 'short', 'Aarav')).toThrow(/at least 8/);
+      service.register('a@b.co', 'longenoughpassword', 'Aarav');
+      expect(() => service.register('a@b.co', 'anotherlongpassword', 'Aarav')).toThrow(/already exists/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -45,7 +45,7 @@ describe('accounts, sessions and user isolation', () => {
   it('logs in with the right password only', () => {
     const { service, dir } = setup();
     try {
-      service.register('a@b.co', 'longenoughpassword');
+      service.register('a@b.co', 'longenoughpassword', 'Aarav');
       expect(() => service.login('a@b.co', 'wrongpassword')).toThrow(/incorrect/);
       expect(() => service.login('nobody@b.co', 'longenoughpassword')).toThrow(/incorrect/);
       const { token, account } = service.login('A@B.co', 'longenoughpassword');
@@ -60,7 +60,7 @@ describe('accounts, sessions and user isolation', () => {
   it('ends a session on logout', () => {
     const { service, dir } = setup();
     try {
-      const { token } = service.register('a@b.co', 'longenoughpassword');
+      const { token } = service.register('a@b.co', 'longenoughpassword', 'Aarav');
       expect(service.authenticate(token)).not.toBeNull();
       service.logout(token);
       expect(service.authenticate(token)).toBeNull();
@@ -69,11 +69,40 @@ describe('accounts, sessions and user isolation', () => {
     }
   });
 
+  it('requires and saves the first name at registration', () => {
+    const { service, dir } = setup();
+    try {
+      expect(() => service.register('a@b.co', 'longenoughpassword', '')).toThrow(/First name is required/);
+      expect(() => service.register('a@b.co', 'longenoughpassword', 'A1')).toThrow(/letters/);
+      const { account } = service.register('a@b.co', 'longenoughpassword', '  Maitreyee  ');
+      expect(account.firstName).toBe('Maitreyee');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('adds a first name later and keeps it after reload', () => {
+    const { service, dir, accountsFile } = setup();
+    try {
+      const { account } = service.register('a@b.co', 'longenoughpassword', 'Maitreyee');
+      // Simulate an account made before first names were collected.
+      delete account.firstName;
+      service.setFirstName(account, 'Maitreyee');
+      expect(account.firstName).toBe('Maitreyee');
+      expect(readFileSync(accountsFile, 'utf8')).toContain('"firstName": "Maitreyee"');
+
+      const reloaded = new AccountService(accountsFile, join(dir, 'workspaces'));
+      expect(reloaded.find('a@b.co')?.firstName).toBe('Maitreyee');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('gives every account a separate memory workspace', () => {
     const { service, dir } = setup();
     try {
-      const alice = service.register('alice@example.com', 'alicepassword1');
-      const bob = service.register('bob@example.com', 'bobpassword123');
+      const alice = service.register('alice@example.com', 'alicepassword1', 'Alice');
+      const bob = service.register('bob@example.com', 'bobpassword123', 'Bob');
 
       const aliceEngine = service.engineFor(alice.account);
       const bobEngine = service.engineFor(bob.account);

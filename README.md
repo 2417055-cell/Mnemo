@@ -242,7 +242,7 @@ npm start            # serves dist and the API on :8787
 Tests:
 
 ```bash
-npm test             # 137 tests across 14 suites
+npm test             # 139 tests across 14 suites
 ```
 
 Node 20 or newer is required (WebCrypto and `AbortSignal.timeout`).
@@ -292,10 +292,11 @@ All routes are under `/api`. Send `Authorization: Bearer <token>` for a private 
 
 | Method | Path | Description |
 | --- | --- | --- |
-| POST | `/auth/register` | `{ email, password }` → token + private workspace |
+| POST | `/auth/register` | `{ email, password, firstName }` → token + private workspace |
 | POST | `/auth/login` | `{ email, password }` → token |
 | POST | `/auth/logout` | End the current session |
 | GET | `/auth/me` | Current account or demo principal |
+| PATCH | `/auth/profile` | `{ firstName }` → save a first name for an older account |
 
 ### Memory and agent
 
@@ -386,7 +387,7 @@ Reproduce with `npm test` (asserts each scenario passes and metrics stay in vali
 2. Say: "I prefer explanations with Python examples." Then ask: "What should I study today?" Show that the answer is built from retrieved memories, with reasons, and labelled deterministic.
 3. Say: "Actually, I'm preparing for GATE 2029." Open **Memory Intelligence** and confirm the change. Show the old version in **Temporal Timeline**.
 3b. **Learning Memory Mode.** Say: "I am comfortable with Python." then "I am struggling with backpropagation." The **Learning profile** panel lists one strength and one difficult topic. Ask: "Explain backpropagation." The answer uses the stored goal and preference and says it cannot write the concept without a model key. Then say: "I now understand backpropagation." The topic moves to *Completed*; the earlier statement stays in the timeline.
-4. Switch **Acting as** to *Personal Assistant* and ask about allergy medicine. Show the Context Firewall block and the reason; no content appears.
+4. Open **Learning Memory → Privacy** and show that the Context Firewall blocks agents that are not allowed a category. In chat you always act as the workspace owner.
 5. Say: "Forget my old office address." Open **Forgetting Centre** and show the receipt: eight layers checked, hash only, no content.
 6. Open **Memory Passport** and run **Agent A → Agent B**. Show the package checksum, the import report and the fact Agent B retrieved.
 7. Open **Memory Intelligence Lab**, run it, and read the pass rate, extraction accuracy, baseline comparison and forgetting experiment.

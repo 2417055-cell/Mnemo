@@ -85,7 +85,7 @@ async function register(label) {
   const email = `doc-${label}-${Date.now()}@example.com`;
   const result = await call('/api/auth/register', {
     method: 'POST',
-    body: { email, password: PASSWORD },
+    body: { email, password: PASSWORD, firstName: 'Verifier' },
   });
   return { token: result.token, email };
 }

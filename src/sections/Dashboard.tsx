@@ -43,7 +43,7 @@ export default function Dashboard({ snap, go, account, openAuth }: SectionProps)
   }, [snap.principal.email]);
 
   const learning = buildLearningProfile(snap.state.memories);
-  const name = account ? account.email.split('@')[0] : 'student';
+  const name = account ? account.firstName || account.email.split('@')[0] : 'student';
   const recentConversations = [...conversations]
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
     .slice(0, 4);
